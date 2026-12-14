@@ -31,37 +31,21 @@ jobs:
           node-version-file: .node-version
           check-latest: true
           cache: pnpm
-      - name: Instalar dependencias (lockfile congelado y política de cadena de suministro)
-        run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
-
-  api-python:
-    name: API en Python (ruff, mypy, pytest)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/api
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.11.32'
           python-version: '3.14'
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
-      - name: Instalar dependencias (lockfile congelado)
-        run: uv sync --frozen
-      - run: uv run --frozen ruff check .
-      - run: uv run --frozen ruff format --check .
-      - run: uv run --frozen mypy
-      - run: uv run --frozen pytest
+      - name: Instalar dependencias (lockfiles congelados y política de cadena de suministro)
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm setup:api
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
 
   base-de-datos:
     name: PostgreSQL 19 - roles de mínimo privilegio y reconexión
@@ -106,5 +90,5 @@ jobs:
           uv sync --frozen
           STO_TEST_DB_HOST=127.0.0.1 STO_TEST_DB_PORT=5432 STO_TEST_DB_NAME="$DB_NAME" \
           STO_TEST_DB_USER=sto_app STO_TEST_DB_PASSWORD="$APP_PW" \
-          STO_TEST_DB_ADMIN_DSN="postgresql://postgres:$SUPER_PW@127.0.0.1:5432/$DB_NAME" \
+          STO_TEST_DB_ADMIN_DSN="host=127.0.0.1 port=5432 dbname=$DB_NAME user=postgres password=$SUPER_PW" \
             uv run --frozen pytest -m integration
