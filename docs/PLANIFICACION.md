@@ -3,11 +3,12 @@
 | Campo | Valor |
 |---|---|
 | Documento | `docs/PLANIFICACION.md` |
-| Versión | 0.1, borrador para aprobación |
+| Versión | 0.2: F0 construida y backend cambiado a Python (ADR-011) |
 | Fecha | 14 de diciembre de 2026 |
 | Propietario del producto | Gary |
-| Estado | Pendiente de aprobación. No se escribe código de producto antes de aprobarlo. |
-| Repositorio | `github.com/icodecauseiloveit/sto-manager` (hoy vacío y **público**, ver §11.1) |
+| Estado | Aprobado el 14 de diciembre de 2026. En ejecución: F0 completa; el siguiente paso es F1. |
+| Repositorio | `github.com/icodecauseiloveit/sto-manager` (hoy **público**, ver §11.1) |
+| Cambios de la versión 0.2 | El backend pasa de Node.js (Fastify) a Python (FastAPI, SQLAlchemy 2, Alembic, psycopg 3) con uv: §4.1 a §4.4, §6.8, §7.2, §7.3, §7.9, §8.2, §10.5, §11.3 a §11.4, §12.1, §13.2 y §18. La web, la seguridad, el modelo de datos y la hoja de ruta no cambian. |
 
 ## Cómo leer este documento
 
@@ -330,7 +331,7 @@ El administrador **PUEDE** crear roles personalizados a partir del catálogo, co
 
 ### 6.4 Catálogo de permisos
 
-Formato `recurso.acción`. El catálogo vive en `packages/shared` y es la única fuente de verdad para la API y la web.
+Formato `recurso.acción`. La fuente de verdad es `apps/api/src/sto_api/security/permissions.py`; la web guarda una copia en `packages/shared` y una prueba falla si dejan de coincidir.
 
 ```text
 turnaround.view        turnaround.create      turnaround.edit
@@ -706,7 +707,7 @@ El proyecto en trámite busca alinear la ley colombiana con el RGPD europeo. Dis
 
 ### 9.8 Datos de prueba
 
-Solo datos sintéticos generados por `packages/db/seeds` (nombres, TAG y actividades inventadas). **Nunca** se usan datos reales de clientes o del empleador, ni siquiera "anonimizados a mano", en local, en pruebas, en capturas de pantalla ni en el repositorio.
+Solo datos sintéticos generados por `apps/api/seeds` (nombres, TAG y actividades inventadas). **Nunca** se usan datos reales de clientes o del empleador, ni siquiera "anonimizados a mano", en local, en pruebas, en capturas de pantalla ni en el repositorio.
 
 ---
 
@@ -824,7 +825,7 @@ class Settings(BaseModel):
 
 ### 11.1 Visibilidad: decisión urgente
 
-El repositorio `sto-manager` hoy es **público** y está vacío.
+El repositorio `sto-manager` hoy es **público** y ya contiene el plan y la base de F0.
 
 | Opción | A favor | En contra |
 |---|---|---|
@@ -1184,7 +1185,7 @@ Las fases son secuenciales; cada una tiene criterios de salida que se deben cump
 
 | Fase | Contenido | Criterios de salida | Semanas |
 |---|---|---|---|
-| F0 Fundaciones | Monorepo, `.gitignore`, `.env.example`, gitleaks con lefthook, CI básica, Docker Compose local, HTTPS con mkcert, ADR 001 a 008, modelo de amenazas v1, `SECURITY.md`, reglas de `main` | CI en verde. Un secreto falso en una rama local desechable es bloqueado por el gancho y por la CI (sin hacer push). `pnpm dev` levanta todo con HTTPS. | 2 |
+| F0 Fundaciones | Monorepo, `.gitignore`, `.env.example`, gitleaks con lefthook, CI básica, Docker Compose local, HTTPS con mkcert, ADR 001 a 008, modelo de amenazas v1, `SECURITY.md`, reglas de `main`. Backend migrado a Python con la ADR-011 (F0b) | CI en verde. Un secreto falso en una rama local desechable es bloqueado por el gancho y por la CI (sin hacer push). `pnpm dev` levanta todo con HTTPS. | 2 |
 | F1 Identidad y acceso | Inicio de sesión, invitaciones, MFA (TOTP y llaves de acceso), sesiones, recuperación, catálogo de permisos, roles, RLS, bitácora encadenada, límites de tasa | Matriz rol por endpoint en verde. Pruebas de aislamiento entre dos organizaciones en verde. Capítulos V6, V7 y V8 de ASVS revisados. | 4 |
 | F2 Sistema de diseño y estructura | Tokens, dos temas, fuentes alojadas, componentes base (botón, campo, tabla virtualizada, inspector, navegación), Riel H estático, disposición responsive | axe sin errores; revisión en 360, 768 y 1440 px; contraste AA verificado. | 3 |
 | F3 Administración | Todo el §15 | Cada acción administrativa auditada y cubierta por prueba; imposible dejar la organización sin administrador. | 3 |
@@ -1196,10 +1197,10 @@ Las fases son secuenciales; cada una tiene criterios de salida que se deben cump
 
 Total estimado hasta producción: unas 28 semanas (alrededor de 7 meses).
 
-**Primeros pasos de F0, una vez aprobado este documento:**
+**Primeros pasos de F0 (ya ejecutados, salvo los puntos 1 y 3, que dependen de usted en GitHub):**
 
 1. Decidir la visibilidad del repositorio (§11.1).
-2. Primer commit con `README.md`, este documento, `.gitignore`, `.env.example`, `SECURITY.md` y `.node-version`.
+2. Primer commit con `README.md`, este documento, `.gitignore`, `.env.example`, `SECURITY.md`, `.node-version` y `.python-version`.
 3. Activar las reglas de `main`, el escaneo de secretos y Dependabot.
 4. Esqueleto del monorepo con CI en verde.
 
@@ -1211,7 +1212,7 @@ Total estimado hasta producción: unas 28 semanas (alrededor de 7 meses).
 |---|---|---|---|
 | El alcance supera la capacidad de una persona | Alta | Alto | MVP estricto, criterios de salida por fase, recortar antes que alargar. |
 | Fuga de un secreto en un repositorio público | Media | Crítico | Todo el §10; decidir visibilidad en F0. |
-| Paquete npm comprometido | Media | Alto | Política del §11.4. |
+| Paquete npm o PyPI comprometido | Media | Alto | Política del §11.4. |
 | Uso de datos reales de clientes o del empleador en desarrollo | Media | Crítico | Solo datos sintéticos (§9.8); revisión en cada PR. |
 | Falla de aislamiento entre organizaciones | Baja | Crítico | RLS forzado y pruebas cruzadas en cada PR. |
 | Complejidad del motor CPM y calendarios | Media | Medio | Paquete puro con casos de referencia; reutilizar lo aprendido en el Project Planner. |
@@ -1266,7 +1267,8 @@ Total estimado hasta producción: unas 28 semanas (alrededor de 7 meses).
 - OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - NIST SP 800-63B-4: https://csrc.nist.gov/pubs/sp/800/63/b/4/final
 - ISO/IEC 27701:2025, resumen de cambios: https://www.dnv.com/assurance/Management-Systems/new-iso/transition/revision-of-iso-iec-27701/
-- Calendario de soporte de Node.js: https://endoflife.date/nodejs
+- Calendario de soporte de Node.js (web y herramientas): https://endoflife.date/nodejs
+- Calendario de soporte de Python (API): https://devguide.python.org/versions/
 - Política de versiones de PostgreSQL: https://www.postgresql.org/support/versioning/
 - Anuncio de PostgreSQL 19: https://www.postgresql.org/about/news/postgresql-19-released-3449/
 - SIC, foro sobre la reforma de la Ley 1581: https://sedeelectronica.sic.gov.co/noticias/la-sic-lidera-discusion-sobre-la-reforma-la-ley-de-proteccion-de-datos-personales-en-colombia
