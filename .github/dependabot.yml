@@ -1,0 +1,40 @@
+# Actualizaciones semanales de dependencias (docs/PLANIFICACION.md §11.4).
+# "cooldown" espera 7 días tras cada publicación, igual que minimumReleaseAge de pnpm.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Bogota
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      produccion:
+        dependency-type: production
+      desarrollo:
+        dependency-type: development
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Bogota
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: docker-compose
+    directory: /infra/local
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Bogota
+    cooldown:
+      default-days: 7

@@ -182,8 +182,8 @@ Es un **monolito modular**: un solo proceso de API con módulos internos bien se
 | Capa | Elección | Motivo |
 |---|---|---|
 | Entorno de ejecución | Node.js 26 LTS ("Lithium") | Línea LTS activa, con soporte de seguridad hasta el 30 de abril de 2029. Versión fijada en `.node-version` y en `engines` de `package.json`. Se aplican las versiones de seguridad el mismo mes en que salen. |
-| Lenguaje | TypeScript en modo estricto | Detecta errores de tipos antes de producción y comparte tipos entre API y web. |
-| Monorepo | pnpm con workspaces | Instalación estricta, lockfile confiable, control fino de scripts de instalación (§11.4). |
+| Lenguaje | TypeScript en modo estricto (versión 6; ver ADR-009) | Detecta errores de tipos antes de producción y comparte tipos entre API y web. |
+| Monorepo | pnpm 12 con workspaces | Instalación estricta, lockfile confiable, control fino de scripts de instalación (§11.4). |
 | API | Fastify | Validación por esquema integrada, hooks para imponer un permiso por ruta, complementos oficiales de cabeceras, cookies y límites de tasa. |
 | Validación | Zod | Un mismo esquema valida en la API y en los formularios web. |
 | Base de datos | PostgreSQL 19 | Versión mayor más reciente (19 de noviembre de 2026), con soporte hasta noviembre de 2031. Producción llegará en unos 7 meses, cuando 19 ya tenga varias versiones menores; así se evita una migración mayor poco después de salir. Plan B: 18.x si pgaudit o pgBackRest no soportan 19 al llegar a F7. |
@@ -242,6 +242,8 @@ sto-manager/
 | 006 | PostgreSQL 19 como base de datos (plan B: 18.x). |
 | 007 | Código y base de datos en inglés; interfaz y documentación en español, con glosario. |
 | 008 | Sin kits de componentes de terceros; sistema de diseño propio. |
+| 009 | TypeScript ejecutado directamente por Node en la API; TypeScript 6 mientras typescript-eslint no soporte la 7. |
+| 010 | Herramientas de seguridad en la CI: gitleaks con canario, pnpm audit, y CodeQL y revisión de dependencias cuando el repositorio sea público. |
 
 ---
 
@@ -489,7 +491,7 @@ Cross-Origin-Resource-Policy: same-origin
 | Recurso | Límite inicial |
 |---|---|
 | Inicio de sesión | 5 intentos por minuto por cuenta y 20 por IP, con espera progresiva |
-| API general | 300 peticiones por minuto por sesión |
+| API general | 300 peticiones por minuto por sesión (en F0, sin sesiones todavía: 1.000 por minuto por IP, para no bloquear a usuarios detrás de una misma IP corporativa) |
 | Exportaciones | 10 por hora por usuario |
 | Cuerpo JSON | 1 MB |
 | Paginación | máximo 500 filas por página |
@@ -849,7 +851,7 @@ Se activan justo después del primer commit (antes no hay rama que proteger):
 | Flujo | Contenido | Cuándo |
 |---|---|---|
 | `ci.yml` | Instalación con lockfile congelado y scripts bloqueados, lint, tipos, pruebas con servicio PostgreSQL, compilación | Cada PR y push |
-| `security.yml` | gitleaks sobre historial, CodeQL o Semgrep, revisión de dependencias del PR, OSV-Scanner | Cada PR y cada semana |
+| `security.yml` | gitleaks sobre historial (con un canario que comprueba que la configuración detecta), pnpm audit, y revisión de dependencias del PR y CodeQL cuando el repositorio es público (ADR-010) | Cada PR y cada semana |
 | `zap.yml` | OWASP ZAP en modo línea base contra la aplicación levantada en la CI | Semanal y antes de liberar (desde F6) |
 | `release.yml` | Compilación, SBOM CycloneDX, atestación de procedencia del artefacto | Al etiquetar una versión (desde F7) |
 
@@ -858,7 +860,7 @@ Todas las acciones se fijan por SHA completo, no por etiqueta. Cada flujo declar
 ### 11.4 Política de dependencias
 
 - Lockfile versionado; la CI instala con `--frozen-lockfile`.
-- Scripts de instalación bloqueados por defecto; solo se permiten los paquetes listados en `onlyBuiltDependencies` (por ejemplo, el de argon2).
+- Scripts de instalación bloqueados por defecto; solo se permiten los paquetes aprobados en `allowBuilds` de `pnpm-workspace.yaml` (por ejemplo, el de argon2).
 - Espera mínima de 7 días antes de adoptar una versión recién publicada (`minimumReleaseAge` de pnpm), como defensa contra paquetes comprometidos que se retiran en pocas horas.
 - Dependabot semanal para npm, GitHub Actions y Docker, agrupado por ecosistema.
 - Antes de agregar un paquete: ¿se puede hacer en menos de 50 líneas propias? ¿Tiene mantenimiento activo y más de un mantenedor? ¿Qué permisos y dependencias transitivas trae? La respuesta queda en el PR.
@@ -929,7 +931,7 @@ Todas las acciones se fijan por SHA completo, no por etiqueta. Cada flujo declar
 | Accesibilidad | axe-core con Playwright | Criterios automatizables de WCAG 2.2 A y AA | Cada PR |
 | Análisis estático | CodeQL o Semgrep, ESLint con reglas de seguridad | Patrones inseguros | Cada PR |
 | Secretos | gitleaks | Cambios e historial | Pre-commit, cada PR y semanal |
-| Dependencias | Dependabot, OSV-Scanner | Vulnerabilidades y licencias | Cada PR y semanal |
+| Dependencias | Dependabot, pnpm audit, revisión de dependencias del PR | Vulnerabilidades y licencias | Cada PR y semanal |
 | Dinámico | OWASP ZAP | Cabeceras, cookies, errores expuestos | Semanal y antes de liberar |
 | Carga | k6 | p95 y concurrencia | Antes de liberar |
 
@@ -1000,6 +1002,7 @@ Dos temas con propósito: **Turno noche** (predeterminado, para salas de control
 |---|---|
 | `--bg` | `#EDF0F3` |
 | `--surface-1` | `#FFFFFF` |
+| `--surface-2` | `#F4F6F8` |
 | `--line` | `#C5CDD6` |
 | `--text` | `#121C28` |
 | `--text-muted` | `#4A5868` |
@@ -1037,7 +1040,7 @@ Escala tipográfica (de la escala clásica de *The Elements of Typographic Style
 - Texto en tipo oración siempre. Los TAG de equipos conservan su forma propia (V-1201).
 - Líneas de texto corrido de máximo 72 caracteres.
 - Fuentes alojadas en el propio servidor en formato WOFF2.
-- En F2 se verifica que ambas familias soporten cifras tabulares (`font-variant-numeric: tabular-nums`); si una no lo hace, se ajusta el reparto de roles.
+- Verificado en F0: ambas familias incluyen cifras tabulares (`tnum`), así que `font-variant-numeric: tabular-nums` funciona en tablas y contadores.
 
 ### 14.5 Espacio, forma y profundidad
 

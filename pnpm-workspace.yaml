@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Política de cadena de suministro (docs/PLANIFICACION.md §11.4).
+# Ninguna versión publicada hace menos de 7 días entra al proyecto (valor en minutos).
+minimumReleaseAge: 10080
+# Rechaza versiones con menos evidencia de confianza que las anteriores del mismo paquete.
+trustPolicy: no-downgrade
+# Sin dependencias transitivas desde git o URLs de tarball.
+blockExoticSubdeps: true
+# Node.js y pnpm deben cumplir "engines" de cada proyecto.
+engineStrict: true
+# Los scripts de instalación de terceros están bloqueados salvo los aprobados aquí.
+# lefthook no necesita su script: los ganchos se instalan con el "prepare" del proyecto.
+allowBuilds:
+  lefthook: false

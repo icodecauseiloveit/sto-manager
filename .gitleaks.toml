@@ -1,0 +1,15 @@
+# Configuración de gitleaks para STO Manager (docs/PLANIFICACION.md §10).
+# Parte de las reglas por defecto de gitleaks y agrega las propias del producto.
+
+title = "STO Manager"
+
+[extend]
+useDefault = true
+
+# Claves de API emitidas por STO Manager: stok_<id>_<secreto> (§7.6).
+# El prefijo propio existe precisamente para poder detectarlas aquí.
+[[rules]]
+id = "sto-manager-api-key"
+description = "Clave de API de STO Manager"
+regex = '''\bstok_[A-Za-z0-9]{8,32}_[A-Za-z0-9_-]{32,128}\b'''
+keywords = ["stok_"]

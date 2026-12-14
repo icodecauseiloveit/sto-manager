@@ -1,0 +1,40 @@
+{
+  "name": "sto-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma SaaS para planear, controlar y cerrar proyectos de mantenimiento mayor (paradas de planta).",
+  "type": "module",
+  "packageManager": "pnpm@12.27.0",
+  "engines": {
+    "node": ">=26.15.0"
+  },
+  "scripts": {
+    "prepare": "lefthook install",
+    "setup:env": "node scripts/init-env.mjs",
+    "certs": "sh scripts/dev-certs.sh",
+    "db:up": "node scripts/check-env.mjs && docker compose --env-file .env -f infra/local/docker-compose.yml up -d --wait",
+    "db:down": "docker compose --env-file .env -f infra/local/docker-compose.yml down",
+    "dev": "pnpm --filter @sto/api --filter @sto/web --parallel run dev",
+    "build": "pnpm -r run build",
+    "start": "pnpm --filter @sto/api run start",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r run test",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-security": "^4.2.1",
+    "globals": "^17.15.0",
+    "lefthook": "^2.3.1",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

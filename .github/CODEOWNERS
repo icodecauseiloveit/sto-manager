@@ -1,0 +1,12 @@
+# Todo cambio requiere la revisión del propietario. Las rutas sensibles se listan aparte
+# para que quede explícito qué no debe cambiar sin una revisión cuidadosa (§11.2).
+*                                         @icodecauseiloveit
+
+/packages/db/                             @icodecauseiloveit
+/apps/api/src/http/authorization.ts       @icodecauseiloveit
+/apps/api/src/http/security-headers.ts    @icodecauseiloveit
+/apps/api/src/config.ts                   @icodecauseiloveit
+/.github/                                 @icodecauseiloveit
+/infra/                                   @icodecauseiloveit
+/.gitleaks.toml                           @icodecauseiloveit
+/pnpm-workspace.yaml                      @icodecauseiloveit

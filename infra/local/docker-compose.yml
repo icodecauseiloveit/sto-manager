@@ -1,0 +1,54 @@
+# Servicios locales de desarrollo (docs/PLANIFICACION.md §12.1).
+#
+# Uso:  pnpm db:up   /   pnpm db:down
+# Todos los puertos se publican solo en 127.0.0.1: nada queda expuesto a la red.
+# Las contraseñas vienen de .env (generado con "pnpm setup:env"); este archivo no tiene ninguna.
+
+name: sto-manager
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_SUPERUSER_PASSWORD:?Falta DB_SUPERUSER_PASSWORD en .env (ejecute pnpm setup:env)}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+      STO_DB_NAME: ${DB_NAME:?Falta DB_NAME en .env}
+      STO_DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Falta DB_OWNER_PASSWORD en .env}
+      STO_DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Falta DB_APP_PASSWORD en .env}
+    ports:
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      - sto-pgdata:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - ../../packages/db/bootstrap:/sto/bootstrap:ro
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d "$${STO_DB_NAME}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    security_opt:
+      - no-new-privileges:true
+
+  # Antivirus para evidencias (§7.4). Se usa desde F4: docker compose --profile antivirus up -d
+  clamav:
+    image: clamav/clamav:1.5.5
+    profiles: ['antivirus']
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3310:3310'
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  sto-pgdata:
