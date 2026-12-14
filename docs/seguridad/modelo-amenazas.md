@@ -51,6 +51,7 @@ Estado: **F0** = implementado y probado en esta fase; **Fn** = planeado para la 
 | T04 | 1 | Manipulación | XSS o inyección de scripts de terceros | CSP sin `unsafe-inline` ni orígenes externos; sin `data:` en scripts y fuentes | F0 | `http.test.ts`; compilación sin scripts en línea |
 | T05 | 1 | Suplantación | Clickjacking | `frame-ancestors 'none'` y `X-Frame-Options: DENY` | F0 | `http.test.ts` |
 | T06 | 1 | Denegación | Cuerpos enormes | Límite de 1 MiB | F0 | `http.test.ts` |
+| T06b | 1 | Denegación | Inundación de solicitudes | Límite global por IP (1.000 por minuto) antes de resolver la sesión; en F1, por sesión | F0 | `http.test.ts` (429 con Retry-After) |
 | T07 | 2 | Suplantación | Cabeceras `X-Forwarded-*` falsificadas | `trustProxy` solo para 127.0.0.1 | F0 | Configuración en `app.ts` |
 | T08 | 3 | Elevación | La aplicación crea tablas o se salta RLS | `sto_app` con `NOBYPASSRLS`, sin DDL ni `TRUNCATE` | F0 | `verify-roles.sh` en la CI |
 | T09 | 3 | Denegación | Consultas que no terminan | `statement_timeout` de 5 s en el rol y en el pool | F0 | `verify-roles.sh` |

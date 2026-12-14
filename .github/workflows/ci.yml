@@ -29,6 +29,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
+          check-latest: true
           cache: pnpm
       - name: Instalar dependencias (lockfile congelado y política de cadena de suministro)
         run: pnpm install --frozen-lockfile
@@ -42,35 +43,29 @@ jobs:
     name: Roles de PostgreSQL con mínimo privilegio
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:19-alpine
-        env:
-          # Credencial efímera: el contenedor vive solo durante este trabajo.
-          POSTGRES_PASSWORD: ci-efimera
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     env:
       PGHOST: 127.0.0.1
       PGPORT: '5432'
       DB_NAME: sto_manager
-      SUPER_PW: ci-efimera
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Aplicar roles.sql y verificar privilegios
+      - name: PostgreSQL 19 efímero, aplicar roles.sql y verificar privilegios
+        # Todas las contraseñas se generan en esta ejecución: ninguna queda escrita en el repositorio.
         run: |
+          SUPER_PW="$(openssl rand -base64 32)"
           OWNER_PW="$(openssl rand -base64 32)"
           APP_PW="$(openssl rand -base64 32)"
-          echo "::add-mask::$OWNER_PW"
-          echo "::add-mask::$APP_PW"
-          export OWNER_PW APP_PW
+          for value in "$SUPER_PW" "$OWNER_PW" "$APP_PW"; do echo "::add-mask::$value"; done
+          export SUPER_PW OWNER_PW APP_PW
+
+          docker run -d --name sto-pg -e POSTGRES_PASSWORD="$SUPER_PW" \
+            -p 127.0.0.1:5432:5432 postgres:19-alpine >/dev/null
+          # Por TCP: durante la inicialización el servidor temporal solo escucha en un socket local.
+          for _ in $(seq 1 45); do pg_isready -q && break; sleep 2; done
+          pg_isready
+
           PGPASSWORD="$SUPER_PW" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 \
             -v db_name="$DB_NAME" -v owner_password="$OWNER_PW" -v app_password="$APP_PW" \
             -f packages/db/bootstrap/roles.sql

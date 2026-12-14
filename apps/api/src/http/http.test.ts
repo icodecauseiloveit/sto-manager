@@ -80,7 +80,7 @@ describe('errores (RFC 9457)', () => {
 
   it('un JSON mal formado responde 400 sin repetir la entrada', async () => {
     const instance = await appWith();
-    instance.post('/api/eco', { config: { public: true } }, async (request) => request.body);
+    instance.post('/api/eco', { config: { public: true } }, async () => ({ recibido: true }));
     const response = await instance.inject({
       method: 'POST',
       url: '/api/eco',
@@ -93,7 +93,7 @@ describe('errores (RFC 9457)', () => {
 
   it('un cuerpo de más de 1 MiB se rechaza con 413', async () => {
     const instance = await appWith();
-    instance.post('/api/eco', { config: { public: true } }, async (request) => request.body);
+    instance.post('/api/eco', { config: { public: true } }, async () => ({ recibido: true }));
     const response = await instance.inject({
       method: 'POST',
       url: '/api/eco',
@@ -113,6 +113,23 @@ describe('errores (RFC 9457)', () => {
     expect(response.json<{ detail: string }>().detail).toBe(
       'Luis cambió esta actividad hace 2 minutos.',
     );
+  });
+});
+
+describe('límite de solicitudes', () => {
+  it('responde 429 como problema, con Retry-After, al superar el límite', async () => {
+    app = await buildApp({
+      config: { logLevel: 'silent', webDistDir: undefined },
+      isDatabaseReachable: async () => true,
+      rateLimit: { max: 3, timeWindowMs: 60_000 },
+    });
+    for (let i = 0; i < 3; i += 1) {
+      expect((await app.inject({ method: 'GET', url: '/api/health' })).statusCode).toBe(200);
+    }
+    const blocked = await app.inject({ method: 'GET', url: '/api/health' });
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.headers['content-type']).toContain('application/problem+json');
+    expect(blocked.headers['retry-after']).toBeDefined();
   });
 });
 

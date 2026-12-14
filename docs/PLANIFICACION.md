@@ -491,7 +491,7 @@ Cross-Origin-Resource-Policy: same-origin
 | Recurso | Límite inicial |
 |---|---|
 | Inicio de sesión | 5 intentos por minuto por cuenta y 20 por IP, con espera progresiva |
-| API general | 300 peticiones por minuto por sesión |
+| API general | 300 peticiones por minuto por sesión (en F0, sin sesiones todavía: 1.000 por minuto por IP, para no bloquear a usuarios detrás de una misma IP corporativa) |
 | Exportaciones | 10 por hora por usuario |
 | Cuerpo JSON | 1 MB |
 | Paginación | máximo 500 filas por página |

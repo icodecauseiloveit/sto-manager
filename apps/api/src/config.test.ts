@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './config.ts';
 
 const key = () => randomBytes(32).toString('base64');
+const PLACEHOLDER = 'CAMBIAR';
 
 function validEnv(overrides: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   return {
@@ -10,7 +11,7 @@ function validEnv(overrides: Record<string, string | undefined> = {}): NodeJS.Pr
     APP_ORIGIN: 'https://sto.localhost:5443',
     DB_HOST: '127.0.0.1',
     DB_NAME: 'sto_manager',
-    DB_APP_PASSWORD: 'una-contrasena-larga-y-aleatoria',
+    DB_APP_PASSWORD: randomBytes(24).toString('base64url'),
     HMAC_KEY: key(),
     FIELD_ENCRYPTION_KEK: key(),
     ...overrides,
@@ -37,15 +38,17 @@ describe('loadConfig', () => {
   });
 
   it('se niega a arrancar con los valores de ejemplo CAMBIAR', () => {
-    const problems = problemsOf(validEnv({ DB_APP_PASSWORD: 'CAMBIAR', HMAC_KEY: 'CAMBIAR' }));
-    expect(problems).toContain('DB_APP_PASSWORD: tiene el valor de ejemplo CAMBIAR');
-    expect(problems).toContain('HMAC_KEY: tiene el valor de ejemplo CAMBIAR');
+    const keys = ['DB_APP_PASSWORD', 'HMAC_KEY'];
+    const problems = problemsOf(validEnv(Object.fromEntries(keys.map((k) => [k, PLACEHOLDER]))));
+    for (const k of keys) {
+      expect(problems).toContain(`${k}: tiene el valor de ejemplo ${PLACEHOLDER}`);
+    }
   });
 
   it('nunca incluye el valor de un secreto en el mensaje de error', () => {
-    const secret = 'corta';
+    const secret = randomBytes(4).toString('hex'); // 8 caracteres: menos del mínimo
     try {
-      loadConfig(validEnv({ DB_APP_PASSWORD: secret }));
+      loadConfig(validEnv({ ['DB_APP_PASSWORD']: secret }));
       expect.unreachable('debía fallar');
     } catch (error) {
       expect(error).toBeInstanceOf(ConfigError);
