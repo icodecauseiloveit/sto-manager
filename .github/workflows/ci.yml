@@ -1,0 +1,77 @@
+# Integración continua (docs/PLANIFICACION.md §11.3).
+# Las acciones se fijan por SHA completo; el comentario indica la versión.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Lint, tipos, pruebas y compilación
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LEFTHOOK: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Instalar dependencias (lockfile congelado y política de cadena de suministro)
+        run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  base-de-datos:
+    name: Roles de PostgreSQL con mínimo privilegio
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          # Credencial efímera: el contenedor vive solo durante este trabajo.
+          POSTGRES_PASSWORD: ci-efimera
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      DB_NAME: sto_manager
+      SUPER_PW: ci-efimera
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Aplicar roles.sql y verificar privilegios
+        run: |
+          OWNER_PW="$(openssl rand -base64 32)"
+          APP_PW="$(openssl rand -base64 32)"
+          echo "::add-mask::$OWNER_PW"
+          echo "::add-mask::$APP_PW"
+          export OWNER_PW APP_PW
+          PGPASSWORD="$SUPER_PW" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -v db_name="$DB_NAME" -v owner_password="$OWNER_PW" -v app_password="$APP_PW" \
+            -f packages/db/bootstrap/roles.sql
+          sh packages/db/bootstrap/verify-roles.sh

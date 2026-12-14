@@ -1,0 +1,19 @@
+# Ganchos de git (docs/PLANIFICACION.md §10.2). Se instalan solos con "pnpm install".
+# Se pueden saltar con --no-verify; por eso la CI repite los mismos controles.
+
+pre-commit:
+  parallel: true
+  commands:
+    secretos:
+      run: sh scripts/hooks/gitleaks-staged.sh
+    formato:
+      glob: '*.{ts,tsx,js,mjs,json,css,html,yml,yaml}'
+      run: pnpm exec prettier --check {staged_files}
+    lint:
+      glob: '*.{ts,tsx,js,mjs}'
+      run: pnpm exec eslint --no-warn-ignored {staged_files}
+
+commit-msg:
+  commands:
+    formato-del-mensaje:
+      run: node scripts/hooks/commit-msg.mjs {1}

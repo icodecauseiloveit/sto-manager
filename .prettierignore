@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+dist/
+coverage/
+node_modules/
+# La documentación se edita a mano; Prettier reescribiría el ancho de todas las tablas.
+*.md

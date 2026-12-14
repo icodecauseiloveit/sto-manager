@@ -1,0 +1,83 @@
+/*
+ * Tokens del sistema de diseño de STO Manager (docs/PLANIFICACION.md §14).
+ *
+ * Lógica de sala de control (ANSI/ISA-101): lo normal se ve en gris; el color se reserva
+ * para la anomalía. El color de interacción nunca indica estado.
+ * El contraste de cada color de texto contra cada superficie se verifica en contrast.test.ts.
+ */
+
+/* Tema "Turno noche": predeterminado, para sala de control y uso prolongado. */
+:root,
+[data-theme='noche'] {
+  color-scheme: dark;
+  --bg: #161e29;
+  --surface-1: #1f2935;
+  --surface-2: #2a3644;
+  --line: #3a4757;
+  --text: #e2e8ef;
+  --text-muted: #98a5b5;
+  --interact: #5bd0e3;
+  --baseline: #a996ff;
+  --state-critical: #ff7077;
+  --state-warning: #f4b740;
+  --state-warning-fill: #f4b740;
+  --state-released: #4cc38a;
+  --target-min: 44px;
+}
+
+/* Tema "Campo": alto contraste para tableta bajo el sol. */
+[data-theme='campo'] {
+  color-scheme: light;
+  --bg: #edf0f3;
+  --surface-1: #ffffff;
+  --surface-2: #f4f6f8;
+  --line: #c5cdd6;
+  --text: #121c28;
+  --text-muted: #4a5868;
+  --interact: #00788a;
+  --baseline: #5b45d6;
+  --state-critical: #c4242c;
+  --state-warning: #8a5800;
+  --state-warning-fill: #f4b740;
+  --state-released: #1f7a4d;
+  --target-min: 48px;
+}
+
+:root {
+  /* Tipografía (§14.4): fuentes alojadas en el propio servidor, sin CDN. */
+  --font-ui: 'Saira Variable', system-ui, sans-serif;
+  --font-text: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+
+  /* Escala clásica (The Elements of Typographic Style), en rem para respetar el zoom. */
+  --size-12: 0.75rem;
+  --size-14: 0.875rem;
+  --size-16: 1rem;
+  --size-18: 1.125rem;
+  --size-24: 1.5rem;
+  --size-36: clamp(1.75rem, 1.2rem + 2.4vw, 2.25rem);
+  --size-72: clamp(2.5rem, 1rem + 6vw, 4.5rem);
+
+  /* Ancho de Saira según el uso: estrecho en tablas, normal en títulos, ancho en el contador H. */
+  --stretch-dense: 87.5%;
+  --stretch-normal: 100%;
+  --stretch-wide: 112%;
+
+  /* Espacio: unidad base de 4 px. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Forma según jerarquía (§14.5). */
+  --radius-data: 0;
+  --radius-control: 4px;
+  --chamfer: 10px;
+
+  --measure: 72ch;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+}

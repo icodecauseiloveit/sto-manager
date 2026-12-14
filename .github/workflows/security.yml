@@ -1,0 +1,96 @@
+# Controles de seguridad del repositorio (docs/PLANIFICACION.md §10 y §11).
+name: Seguridad
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 11 * * 1' # lunes 06:23, hora de Bogotá
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secretos:
+    name: Secretos (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Instalar gitleaks v8.30.1 (integridad verificada contra sum.golang.org)
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: 'Canario: la configuración detecta una clave falsa de STO Manager'
+        run: |
+          canary_dir="$(mktemp -d)"
+          printf 'STO_API_KEY=stok_%s_%s\n' "$(openssl rand -hex 8)" "$(openssl rand -hex 24)" \
+            > "$canary_dir/canario.env"
+          if gitleaks dir "$canary_dir" --config .gitleaks.toml --redact --no-banner; then
+            echo "::error::gitleaks no detectó la clave de prueba: revise .gitleaks.toml"
+            exit 1
+          fi
+          echo "La clave de prueba fue detectada: la configuración funciona."
+      - name: Historial completo del repositorio
+        run: gitleaks git . --config .gitleaks.toml --redact --no-banner --verbose
+
+  dependencias:
+    name: Vulnerabilidades conocidas (pnpm audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm audit --audit-level moderate
+
+  # Revisión de dependencias nuevas en cada PR. Gratuita en repositorios públicos.
+  revision-dependencias:
+    name: Revisión de dependencias del PR
+    if: github.event_name == 'pull_request' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          comment-summary-in-pr: never
+
+  # Análisis estático de seguridad. Gratuito en repositorios públicos.
+  codeql:
+    name: CodeQL
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:javascript-typescript
