@@ -4,3 +4,8 @@ coverage/
 node_modules/
 # La documentación se edita a mano; Prettier reescribiría el ancho de todas las tablas.
 *.md
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+uv.lock

@@ -2,11 +2,14 @@
 # para que quede explícito qué no debe cambiar sin una revisión cuidadosa (§11.2).
 *                                         @icodecauseiloveit
 
-/packages/db/                             @icodecauseiloveit
-/apps/api/src/http/authorization.ts       @icodecauseiloveit
-/apps/api/src/http/security-headers.ts    @icodecauseiloveit
-/apps/api/src/config.ts                   @icodecauseiloveit
+/apps/api/src/sto_api/db/                 @icodecauseiloveit
+/apps/api/src/sto_api/http/authorization.py   @icodecauseiloveit
+/apps/api/src/sto_api/http/security_headers.py @icodecauseiloveit
+/apps/api/src/sto_api/config.py           @icodecauseiloveit
+/apps/api/pyproject.toml                  @icodecauseiloveit
+/apps/api/uv.lock                         @icodecauseiloveit
 /.github/                                 @icodecauseiloveit
 /infra/                                   @icodecauseiloveit
+/infra/db/                                @icodecauseiloveit
 /.gitleaks.toml                           @icodecauseiloveit
 /pnpm-workspace.yaml                      @icodecauseiloveit

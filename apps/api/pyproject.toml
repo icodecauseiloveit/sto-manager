@@ -1,0 +1,77 @@
+[project]
+name = "sto-api"
+version = "0.1.0"
+description = "API de STO Manager: sesión, autorización, validación, auditoría y entrega de la aplicación web."
+requires-python = ">=3.14"
+readme = "README.md"
+dependencies = [
+  "fastapi>=0.165,<0.170",
+  "uvicorn[standard]>=0.50,<1",
+  "pydantic>=2.12,<3",
+  "python-dotenv>=1.2,<2",
+  "sqlalchemy[asyncio]>=2.1,<2.2",
+  "psycopg[binary]>=3.3,<3.4",
+  "structlog>=25,<27",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=9.2,<10",
+  "pytest-asyncio>=1.5,<2",
+  "httpx>=0.29,<0.30",
+  "ruff>=0.15",
+  "mypy>=1.20",
+  "pip-audit>=2.10,<3",
+  "bandit>=1.9,<2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sto_api"]
+
+[tool.uv]
+# Política de cadena de suministro (docs/PLANIFICACION.md §11.2): no se instala nada publicado
+# hace menos de 7 días, igual que "minimumReleaseAge" en pnpm.
+exclude-newer = "7 days"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = ["integration: necesita PostgreSQL real (variables STO_TEST_DB_*)"]
+filterwarnings = ["error"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src", "tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "RET", "PT", "RUF", "TID", "PL", "S", "ASYNC", "T20", "PERF", "FAST",
+]
+ignore = [
+  "PLR2004", # los números en las pruebas son los valores esperados
+  "RUF001", "RUF002", "RUF003", # el texto en español lleva acentos y signos propios
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+# La única puerta a PostgreSQL es sto_api.db (docs/PLANIFICACION.md §8.2).
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"psycopg".msg = "Use sto_api.db: es la única puerta de entrada a la base de datos."
+"sqlalchemy".msg = "Use sto_api.db: es la única puerta de entrada a la base de datos."
+
+[tool.ruff.lint.per-file-ignores]
+"src/sto_api/db/**" = ["TID251"]
+"tests/**" = ["S101", "TID251", "PLR0913"]
+"src/sto_api/__main__.py" = ["T201"]

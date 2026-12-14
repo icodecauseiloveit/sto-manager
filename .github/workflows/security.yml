@@ -58,6 +58,29 @@ jobs:
           check-latest: true
       - run: pnpm audit --audit-level moderate
 
+  dependencias-python:
+    name: Vulnerabilidades conocidas y análisis estático (pip-audit, bandit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.32'
+          python-version: '3.14'
+      - run: uv sync --frozen
+      - name: pip-audit sobre las versiones exactas del lockfile
+        run: |
+          uv export --frozen --no-emit-project -o "$RUNNER_TEMP/requirements.txt" >/dev/null
+          uv run --frozen pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --strict
+      - name: bandit sobre el código de la API
+        run: uv run --frozen bandit -q -r src
+
   # Revisión de dependencias nuevas en cada PR. Gratuita en repositorios públicos.
   revision-dependencias:
     name: Revisión de dependencias del PR
@@ -75,7 +98,11 @@ jobs:
 
   # Análisis estático de seguridad. Gratuito en repositorios públicos.
   codeql:
-    name: CodeQL
+    name: CodeQL (${{ matrix.language }})
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python]
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -89,9 +116,9 @@ jobs:
           persist-credentials: false
       - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          languages: javascript-typescript
+          languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          category: /language:javascript-typescript
+          category: /language:${{ matrix.language }}

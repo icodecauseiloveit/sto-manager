@@ -10,6 +10,7 @@
   },
   "scripts": {
     "prepare": "lefthook install",
+    "setup:api": "cd apps/api && uv sync --frozen",
     "setup:env": "node scripts/init-env.mjs",
     "certs": "sh scripts/dev-certs.sh",
     "db:up": "node scripts/check-env.mjs && docker compose --env-file .env -f infra/local/docker-compose.yml up -d --wait",
@@ -17,8 +18,8 @@
     "dev": "pnpm --filter @sto/api --filter @sto/web --parallel run dev",
     "build": "pnpm -r run build",
     "start": "pnpm --filter @sto/api run start",
-    "lint": "eslint . --max-warnings 0",
-    "format": "prettier --write .",
+    "lint": "eslint . --max-warnings 0 && pnpm --filter @sto/api run lint",
+    "format": "prettier --write . && pnpm --filter @sto/api run format",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",

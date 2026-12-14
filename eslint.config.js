@@ -7,7 +7,13 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['**/dist/**', '**/coverage/**', '**/node_modules/**']),
+  globalIgnores([
+    '**/dist/**',
+    '**/coverage/**',
+    '**/node_modules/**',
+    '**/.venv/**',
+    '**/.*_cache/**',
+  ]),
 
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
@@ -23,17 +29,6 @@ export default defineConfig(
       'no-eval': 'error',
       'no-implied-eval': 'error',
       'no-new-func': 'error',
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: 'pg',
-              message: 'Use @sto/db: es la única puerta de entrada a la base de datos (§8.2).',
-            },
-          ],
-        },
-      ],
       'no-restricted-syntax': [
         'error',
         {
@@ -44,9 +39,9 @@ export default defineConfig(
       ],
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
-      // Demasiados falsos positivos con índices tipados; la validación de entradas la hace Zod.
+      // Demasiados falsos positivos con índices tipados; la validación de entradas la hace la API.
       'security/detect-object-injection': 'off',
-      // Fastify y las dobles de prueba usan funciones async sin await de forma legítima.
+      // Las dobles de prueba usan funciones async sin await de forma legítima.
       '@typescript-eslint/require-await': 'off',
     },
   },
@@ -58,11 +53,6 @@ export default defineConfig(
       'security/detect-non-literal-fs-filename': 'off',
       'security/detect-non-literal-regexp': 'off',
     },
-  },
-
-  {
-    files: ['packages/db/**'],
-    rules: { 'no-restricted-imports': 'off' },
   },
 
   {

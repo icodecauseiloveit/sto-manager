@@ -1,6 +1,6 @@
 # ADR-009: TypeScript ejecutado directamente por Node en la API; TypeScript 6
 
-- Estado: Aceptada
+- Estado: Aceptada para la web y las herramientas; **reemplazada en la API por la [ADR-011](0011-backend-en-python.md)**
 - Fecha: 2026-12-14
 
 ## Contexto

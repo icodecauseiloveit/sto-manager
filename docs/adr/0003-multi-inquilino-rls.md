@@ -14,8 +14,9 @@ posible del producto, y un solo `WHERE` olvidado en la API bastaría para causar
   política `RESTRICTIVE` que compara con `current_setting('app.org_id')`.
 - La aplicación se conecta como `sto_app` (`NOBYPASSRLS`, sin DDL). Las migraciones usan
   `sto_owner`.
-- Toda consulta pasa por `withTenant(ctx, fn)`, que fija el contexto con `set_config(..., true)`
-  dentro de la transacción. ESLint impide importar `pg` fuera de `packages/db`.
+- Toda consulta pasa por `with_tenant(ctx)`, que fija el contexto con `set_config(..., true)`
+  dentro de la transacción. Ruff impide importar `sqlalchemy` y `psycopg` fuera de `sto_api.db`
+  (ajustado por la ADR-011; antes lo imponía ESLint sobre `pg`).
 - La CI falla si una tabla de negocio no tiene RLS habilitado y forzado (desde F1).
 
 ## Consecuencias

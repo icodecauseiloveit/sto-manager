@@ -12,6 +12,9 @@ pre-commit:
     lint:
       glob: '*.{ts,tsx,js,mjs}'
       run: pnpm exec eslint --no-warn-ignored {staged_files}
+    python:
+      glob: 'apps/api/**/*.py'
+      run: pnpm --filter @sto/api run lint
 
 commit-msg:
   commands:

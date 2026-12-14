@@ -1,6 +1,6 @@
 # ADR-004: Fastify como servidor de la API
 
-- Estado: Aceptada
+- Estado: **Reemplazada por la [ADR-011](0011-backend-en-python.md)**
 - Fecha: 2026-12-14
 
 ## Contexto
@@ -10,16 +10,20 @@ servidor que permita imponerlo en el momento de registrar cada ruta, no solo en 
 
 ## Decisión
 
-Fastify 5. El hook `onRoute` rechaza al arrancar toda ruta de `/api` sin permiso del catálogo y
-toda ruta de escritura fuera de `/api` (`apps/api/src/http/authorization.ts`). Se usan sus
-complementos oficiales `@fastify/helmet` y `@fastify/static`.
+Fastify 5. El hook `onRoute` rechazaba al arrancar toda ruta de `/api` sin permiso del catálogo y
+toda ruta de escritura fuera de `/api`. Se usaban sus complementos oficiales `@fastify/helmet` y
+`@fastify/static`.
 
 ## Consecuencias
 
-- Olvidar proteger un endpoint impide que la API arranque y rompe las pruebas.
+- Olvidar proteger un endpoint impedía que la API arrancara y rompía las pruebas.
 - Validación por esquema y límites de tamaño integrados.
 
 ## Alternativas descartadas
 
 - Express: sin un mecanismo equivalente al registrar rutas; habría que construirlo.
 - NestJS: más estructura y dependencias de las que necesita una sola persona.
+
+## Nota
+
+La garantía (R1) se conserva en Python con `secure_router()`; ver ADR-011.

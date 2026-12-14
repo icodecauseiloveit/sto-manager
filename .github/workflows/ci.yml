@@ -39,8 +39,32 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  api-python:
+    name: API en Python (ruff, mypy, pytest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.32'
+          python-version: '3.14'
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: Instalar dependencias (lockfile congelado)
+        run: uv sync --frozen
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen mypy
+      - run: uv run --frozen pytest
+
   base-de-datos:
-    name: Roles de PostgreSQL con mínimo privilegio
+    name: PostgreSQL 19 - roles de mínimo privilegio y reconexión
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -51,6 +75,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.32'
+          python-version: '3.14'
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
       - name: PostgreSQL 19 efímero, aplicar roles.sql y verificar privilegios
         # Todas las contraseñas se generan en esta ejecución: ninguna queda escrita en el repositorio.
         run: |
@@ -68,5 +98,13 @@ jobs:
 
           PGPASSWORD="$SUPER_PW" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 \
             -v db_name="$DB_NAME" -v owner_password="$OWNER_PW" -v app_password="$APP_PW" \
-            -f packages/db/bootstrap/roles.sql
-          sh packages/db/bootstrap/verify-roles.sh
+            -f infra/db/bootstrap/roles.sql
+          sh infra/db/bootstrap/verify-roles.sh
+
+          # Prueba de integración: la API se recupera sola cuando PostgreSQL corta sus conexiones.
+          cd apps/api
+          uv sync --frozen
+          STO_TEST_DB_HOST=127.0.0.1 STO_TEST_DB_PORT=5432 STO_TEST_DB_NAME="$DB_NAME" \
+          STO_TEST_DB_USER=sto_app STO_TEST_DB_PASSWORD="$APP_PW" \
+          STO_TEST_DB_ADMIN_DSN="postgresql://postgres:$SUPER_PW@127.0.0.1:5432/$DB_NAME" \
+            uv run --frozen pytest -m integration

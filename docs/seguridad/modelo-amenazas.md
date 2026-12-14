@@ -5,7 +5,7 @@ amenaza nueva entra con su mitigación y la prueba que la cubre.
 
 ## 1. Alcance de esta versión
 
-Lo que existe en F0: API Fastify con negación por defecto, cabeceras y errores RFC 9457; web
+Lo que existe en F0: API FastAPI (Python) con negación por defecto, cabeceras y errores RFC 9457; web
 React servida por Vite (local) o por la API (producción); roles de PostgreSQL; repositorio,
 ganchos y CI. Las sesiones, la autorización por objeto y el dominio llegan desde F1.
 
@@ -28,7 +28,7 @@ ganchos y CI. Las sesiones, la autorización por objeto y el dominio llegan desd
 | Usuario de otra organización | Ver o alterar datos ajenos cambiando identificadores |
 | Contratista con acceso legítimo | Inflar su avance o ver otros contratos |
 | Administrador de organización | Elevar privilegios o borrar huellas |
-| Paquete npm comprometido | Ejecutar código en el equipo del desarrollador o en la CI |
+| Paquete npm o PyPI comprometido | Ejecutar código en el equipo del desarrollador o en la CI |
 | Bots que recorren GitHub | Encontrar secretos publicados por error |
 
 ## 4. Límites de confianza
@@ -60,8 +60,8 @@ Estado: **F0** = implementado y probado en esta fase; **Fn** = planeado para la 
 | T12 | 1 | Suplantación | Robo o adivinación de contraseñas | argon2id, MFA, límites de tasa | F1 | Matriz ASVS V6 |
 | T13 | 1 | Manipulación | CSRF | Cookie `SameSite=Lax`, token en cabecera y verificación de `Origin` | F1 | Pruebas de API |
 | T14 | 4 | Divulgación | Secreto subido a GitHub | `.gitignore`, gitleaks en pre-commit y CI (con canario), protección de push de GitHub | F0 | Flujo `security.yml` |
-| T15 | 4 | Divulgación | Configuración con valores de ejemplo en un servidor | La API y `db:up` se niegan a arrancar con `CAMBIAR` | F0 | `config.test.ts`; `check-env.mjs` |
-| T16 | 5 | Elevación | Paquete npm comprometido | Edad mínima de 7 días, `trustPolicy`, scripts bloqueados, lockfile congelado | F0 | `pnpm-workspace.yaml` |
+| T15 | 4 | Divulgación | Configuración con valores de ejemplo en un servidor | La API y `db:up` se niegan a arrancar con `CAMBIAR` | F0 | `tests/test_config.py`; `check-env.mjs` |
+| T16 | 5 | Elevación | Paquete npm o PyPI comprometido | Edad mínima de 7 días (`minimumReleaseAge` y `exclude-newer`), `trustPolicy`, scripts bloqueados, lockfiles congelados, pip-audit | F0 | `pnpm-workspace.yaml` |
 | T17 | 5 | Manipulación | Acción de GitHub alterada tras su publicación | Acciones fijadas por SHA; permisos de solo lectura por defecto | F0 | `.github/workflows/` |
 | T18 | 1 | Repudio | Negar una aprobación | Bitácora encadenada por hash y reautenticación | F1 | Pruebas de bitácora |
 
@@ -69,6 +69,8 @@ Estado: **F0** = implementado y probado en esta fase; **Fn** = planeado para la 
 
 - El repositorio es público: cualquier error de los controles T14 a T17 es visible al instante.
   Decisión pendiente (plan §18, punto 1).
-- La compatibilidad de Dependabot con el lockfile de pnpm 12 no está verificada; si falla, la
-  cobertura de dependencias queda en `pnpm audit` semanal.
+- La compatibilidad de Dependabot con el lockfile de pnpm 12 y con `uv.lock` no está verificada; si
+  falla, la cobertura de dependencias queda en `pnpm audit` y `pip-audit` semanales.
+- Los límites de solicitudes están en la memoria del proceso (ADR-011): válidos solo mientras la API
+  corra con un solo proceso.
 - En F0 nadie tiene sesión: toda ruta protegida responde 401. El riesgo real empieza en F1.
