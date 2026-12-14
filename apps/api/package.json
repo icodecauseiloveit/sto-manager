@@ -2,26 +2,14 @@
   "name": "@sto/api",
   "version": "0.1.0",
   "private": true,
-  "description": "API de STO Manager: sesión, autorización, validación, auditoría y entrega de la aplicación web.",
-  "type": "module",
+  "description": "API de STO Manager (Python, FastAPI). Este package.json solo traduce los comandos de pnpm a uv.",
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env --watch src/server.ts",
-    "start": "node --env-file-if-exists=../../.env src/server.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@fastify/helmet": "^13.2.1",
-    "@fastify/rate-limit": "^11.3.0",
-    "@fastify/static": "^11.0.0",
-    "@sto/db": "workspace:*",
-    "@sto/shared": "workspace:*",
-    "fastify": "^5.12.8",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.11",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "dev": "uv run --frozen python -m sto_api --reload --env-file ../../.env",
+    "start": "uv run --frozen --no-dev python -m sto_api",
+    "lint": "uv run --frozen ruff check . && uv run --frozen ruff format --check .",
+    "format": "uv run --frozen ruff format .",
+    "typecheck": "uv run --frozen mypy",
+    "test": "uv run --frozen pytest",
+    "audit": "uv export --frozen --no-emit-project -o /tmp/sto-api-requirements.txt >/dev/null && uv run --frozen pip-audit -r /tmp/sto-api-requirements.txt --no-deps --disable-pip --strict && uv run --frozen bandit -q -r src"
   }
 }

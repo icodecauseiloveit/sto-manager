@@ -2,7 +2,7 @@
   "name": "@sto/shared",
   "version": "0.1.0",
   "private": true,
-  "description": "Tipos, esquemas y catálogo de permisos compartidos entre la API y la web.",
+  "description": "Tipos y copia del catálogo de permisos para la web (la fuente está en la API).",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

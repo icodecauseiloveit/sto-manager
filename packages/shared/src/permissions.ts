@@ -1,8 +1,9 @@
 /**
- * Catálogo único de permisos (docs/PLANIFICACION.md §6.4).
+ * Copia para la web del catálogo de permisos (docs/PLANIFICACION.md §6.4).
  *
- * Formato `recurso.acción`. La API exige uno de estos valores en cada ruta bajo /api
- * y la web los usa solo para ocultar opciones: la autorización real ocurre en el servidor.
+ * La fuente es apps/api/src/sto_api/security/permissions.py: la API exige uno de estos valores en
+ * cada ruta bajo /api. La web los usa solo para ocultar opciones; la autorización real ocurre en
+ * el servidor. Una prueba falla si las dos listas dejan de coincidir.
  */
 export const PERMISSIONS = [
   'turnaround.view',

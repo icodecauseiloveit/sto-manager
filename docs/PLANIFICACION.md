@@ -3,11 +3,12 @@
 | Campo | Valor |
 |---|---|
 | Documento | `docs/PLANIFICACION.md` |
-| Versión | 0.1, borrador para aprobación |
+| Versión | 0.2: F0 construida y backend cambiado a Python (ADR-011) |
 | Fecha | 14 de diciembre de 2026 |
 | Propietario del producto | Gary |
-| Estado | Pendiente de aprobación. No se escribe código de producto antes de aprobarlo. |
-| Repositorio | `github.com/icodecauseiloveit/sto-manager` (hoy vacío y **público**, ver §11.1) |
+| Estado | Aprobado el 14 de diciembre de 2026. En ejecución: F0 completa; el siguiente paso es F1. |
+| Repositorio | `github.com/icodecauseiloveit/sto-manager` (hoy **público**, ver §11.1) |
+| Cambios de la versión 0.2 | El backend pasa de Node.js (Fastify) a Python (FastAPI, SQLAlchemy 2, Alembic, psycopg 3) con uv: §4.1 a §4.4, §6.8, §7.2, §7.3, §7.9, §8.2, §10.5, §11.3 a §11.4, §12.1, §13.2 y §18. La web, la seguridad, el modelo de datos y la hoja de ruta no cambian. |
 
 ## Cómo leer este documento
 
@@ -160,8 +161,8 @@ Las normas ISO/IEC 27001 y 27701 certifican el **sistema de gestión de una orga
                  │ HTTP solo en 127.0.0.1 o socket Unix
                  ▼
  ┌────────────────────────────────┐      ┌───────────────────────────┐
- │ API Node.js 26 (Fastify)       │─────▶│ Trabajos en segundo plano │
- │ sesión, autorización,          │      │ (pg-boss: exportaciones,  │
+ │ API Python 3.14 (FastAPI)      │─────▶│ Trabajos en segundo plano │
+ │ sesión, autorización,          │      │ (cola sobre PostgreSQL:   │
  │ validación, auditoría,         │      │ importaciones, correos)   │
  │ sirve la aplicación web        │      └─────────────┬─────────────┘
  └───────────────┬────────────────┘                    │
@@ -181,20 +182,20 @@ Es un **monolito modular**: un solo proceso de API con módulos internos bien se
 
 | Capa | Elección | Motivo |
 |---|---|---|
-| Entorno de ejecución | Node.js 26 LTS ("Lithium") | Línea LTS activa, con soporte de seguridad hasta el 30 de abril de 2029. Versión fijada en `.node-version` y en `engines` de `package.json`. Se aplican las versiones de seguridad el mismo mes en que salen. |
-| Lenguaje | TypeScript en modo estricto (versión 6; ver ADR-009) | Detecta errores de tipos antes de producción y comparte tipos entre API y web. |
-| Monorepo | pnpm 12 con workspaces | Instalación estricta, lockfile confiable, control fino de scripts de instalación (§11.4). |
-| API | Fastify | Validación por esquema integrada, hooks para imponer un permiso por ruta, complementos oficiales de cabeceras, cookies y límites de tasa. |
-| Validación | Zod | Un mismo esquema valida en la API y en los formularios web. |
+| Entorno de ejecución (API) | Python 3.14 | Versión estable más reciente con soporte de seguridad hasta octubre de 2030. Versión fijada en `.python-version` y en `requires-python` de `apps/api/pyproject.toml`. Se aplican las versiones de seguridad el mismo mes en que salen (ADR-011). |
+| Lenguaje | Python con `mypy --strict` en la API; TypeScript 6 estricto en la web | Los tipos de Python se verifican en la CI igual que los de TypeScript. La web conserva TypeScript porque corre en el navegador. |
+| Monorepo | pnpm 12 (web y herramientas) y uv (API) | pnpm instala y verifica la web; uv instala la API con `uv.lock` y `exclude-newer = "7 days"`. Un `package.json` mínimo en `apps/api` traduce `pnpm dev`, `test`, `lint` y `typecheck` a uv (§11.4). |
+| API | FastAPI sobre uvicorn | Esquemas Pydantic para toda entrada y salida. La negación por defecto se impone con `secure_router()`: una ruta de `/api` sin permiso declarado impide arrancar. Cabeceras, límite de solicitudes y de cuerpo son middlewares ASGI propios, sin dependencias adicionales. |
+| Validación | Pydantic 2 | Rechaza propiedades desconocidas y no repite la entrada en los errores. La web validará los formularios con su propio esquema, generado a partir del esquema OpenAPI de la API. |
 | Base de datos | PostgreSQL 19 | Versión mayor más reciente (19 de noviembre de 2026), con soporte hasta noviembre de 2031. Producción llegará en unos 7 meses, cuando 19 ya tenga varias versiones menores; así se evita una migración mayor poco después de salir. Plan B: 18.x si pgaudit o pgBackRest no soportan 19 al llegar a F7. |
-| Acceso a datos | Kysely y migraciones SQL versionadas | Constructor de consultas tipado y siempre parametrizado. Las políticas RLS se escriben en SQL explícito, revisable línea por línea. |
-| Trabajos | pg-boss | Cola sobre PostgreSQL; evita operar Redis en la versión 1. |
+| Acceso a datos | SQLAlchemy 2 asíncrono, psycopg 3 y Alembic | Consultas siempre parametrizadas; migraciones versionadas. Las políticas RLS se escriben en SQL explícito dentro de las migraciones, revisable línea por línea. El módulo `sto_api.db` es la única puerta a PostgreSQL (regla de ruff `TID251`). |
+| Trabajos | Cola sobre PostgreSQL (a evaluar en F4: procrastinate) | Evita operar Redis en la versión 1. La decisión se toma cuando se necesiten exportaciones e importaciones. |
 | Web | React, Vite, TanStack Router, TanStack Query, TanStack Table y Virtual | Guardas por ruta, carga diferida de código por rol, tablas de miles de filas con virtualización. |
 | Estilos | CSS nativo con variables (tokens) y CSS Modules | Sin kits de componentes prediseñados, para no heredar una apariencia genérica (§14.2). |
 | Visualización | SVG propio con escalas de D3 | Riel H, Gantt y curva S a la medida (§14.7). |
-| Motor de programación | Paquete puro `packages/scheduling` | CPM, holguras, calendarios y nivelación como funciones puras con pruebas. Se migra y endurece la lógica ya explorada en el Project Planner. |
-| Registro | pino | JSON estructurado con redacción automática de secretos. |
-| Pruebas | Vitest, Playwright, axe-core, OWASP ZAP, k6 | Ver §13.2. |
+| Motor de programación | Módulo puro `sto_api.scheduling` | CPM, holguras, calendarios y nivelación como funciones puras con pruebas. Se migra y endurece la lógica ya explorada en el Project Planner. Si la web necesita simular "qué pasaría si" sin viajar al servidor, se evaluará un puerto a TypeScript con pruebas compartidas. |
+| Registro | structlog | JSON estructurado con redacción automática de secretos. |
+| Pruebas | pytest, Vitest, Playwright, axe-core, OWASP ZAP, k6 | Ver §13.2. |
 | Local | Docker Compose (PostgreSQL, Mailpit, ClamAV) y mkcert | HTTPS real en local para que las cookies seguras funcionen igual que en producción. |
 | Producción | Ubuntu Server LTS, Caddy, systemd, pgBackRest | Ver §12.2. |
 
@@ -205,14 +206,13 @@ Es un **monolito modular**: un solo proceso de API con módulos internos bien se
 ```
 sto-manager/
 ├── apps/
-│   ├── api/                 API Fastify (TypeScript)
+│   ├── api/                 API FastAPI (Python); migraciones y políticas RLS
 │   └── web/                 Aplicación web React + Vite
 ├── packages/
-│   ├── shared/              Tipos, esquemas Zod, catálogo de permisos
-│   ├── db/                  Migraciones SQL, políticas RLS, datos sintéticos
-│   ├── scheduling/          Motor CPM puro y probado
+│   ├── shared/              Tipos para la web y copia del catálogo de permisos
 │   └── ui/                  Sistema de diseño: tokens y componentes
 ├── infra/
+│   ├── db/bootstrap/        Roles de PostgreSQL con mínimo privilegio y su verificación
 │   ├── local/               docker-compose.yml (servicios solo en 127.0.0.1)
 │   └── deploy/              Unidades systemd, Caddyfile, scripts (sin secretos)
 ├── docs/
@@ -225,7 +225,8 @@ sto-manager/
 ├── .gitignore               Bloquea .env, llaves, respaldos y volcados (§10.4)
 ├── .gitleaks.toml           Reglas de detección de secretos
 ├── .env.example             Solo marcadores de posición, nunca valores reales
-├── .node-version
+├── .node-version            Node.js para la web y las herramientas
+├── .python-version          Python para la API
 ├── SECURITY.md              Cómo reportar vulnerabilidades
 └── README.md
 ```
@@ -237,13 +238,14 @@ sto-manager/
 | 001 | Monorepo con pnpm workspaces. |
 | 002 | Sesiones en servidor con cookie `__Host-`, no JWT. |
 | 003 | Multi-inquilino con columna `organization_id` y RLS en PostgreSQL. |
-| 004 | Fastify como servidor de la API. |
+| 004 | Fastify como servidor de la API. **Reemplazada por la 011.** |
 | 005 | React con Vite para la web. |
 | 006 | PostgreSQL 19 como base de datos (plan B: 18.x). |
 | 007 | Código y base de datos en inglés; interfaz y documentación en español, con glosario. |
 | 008 | Sin kits de componentes de terceros; sistema de diseño propio. |
-| 009 | TypeScript ejecutado directamente por Node en la API; TypeScript 6 mientras typescript-eslint no soporte la 7. |
+| 009 | TypeScript ejecutado directamente por Node en la API; TypeScript 6 mientras typescript-eslint no soporte la 7. **En la API, reemplazada por la 011; sigue vigente para la web.** |
 | 010 | Herramientas de seguridad en la CI: gitleaks con canario, pnpm audit, y CodeQL y revisión de dependencias cuando el repositorio sea público. |
+| 011 | Backend en Python (FastAPI, SQLAlchemy 2, Alembic, psycopg 3), gestionado con uv. La web sigue en React y TypeScript. |
 
 ---
 
@@ -329,7 +331,7 @@ El administrador **PUEDE** crear roles personalizados a partir del catálogo, co
 
 ### 6.4 Catálogo de permisos
 
-Formato `recurso.acción`. El catálogo vive en `packages/shared` y es la única fuente de verdad para la API y la web.
+Formato `recurso.acción`. La fuente de verdad es `apps/api/src/sto_api/security/permissions.py`; la web guarda una copia en `packages/shared` y una prueba falla si dejan de coincidir.
 
 ```text
 turnaround.view        turnaround.create      turnaround.edit
@@ -386,36 +388,37 @@ Códigos de respuesta: **403** cuando el usuario no tiene el permiso de la funci
 
 ### 6.8 Código de referencia
 
-```ts
-// apps/api/src/plugins/authz.ts
-// Negación por defecto: si una ruta no declara permiso ni se marca pública,
-// la aplicación no arranca. Imposible olvidar proteger un endpoint.
-app.addHook('onRoute', (route) => {
-  const cfg = route.config as RouteSecurity | undefined;
-  if (!cfg?.public && !cfg?.permission) {
-    throw new Error(`Ruta sin permiso declarado: ${route.method} ${route.url}`);
-  }
-});
+```python
+# apps/api/src/sto_api/http/authorization.py
+# Negación por defecto: si una ruta de /api no declara permiso ni se marca pública,
+# la aplicación no arranca. Imposible olvidar proteger un endpoint.
+class SecureAPIRoute(APIRoute):
+    def __init__(self, path, endpoint, **kwargs):
+        if is_api_path(path) and not access_declared(kwargs.get("dependencies")):
+            raise RouteSecurityError(f"Ruta sin permiso declarado: {path}")
+        super().__init__(path, endpoint, **kwargs)
 
-app.addHook('preHandler', async (req) => {
-  const { public: isPublic, permission } = req.routeOptions.config as RouteSecurity;
-  if (isPublic) return;
-  if (!req.ctx) throw unauthorized();                 // 401: sin sesión
-  if (!req.ctx.can(permission)) throw forbidden();    // 403: sin permiso de la función
-});
+def require(permission: Permission):
+    async def check(request: Request) -> AuthContext:
+        auth = await request.app.state.resolve_auth(request)
+        if auth is None:
+            raise unauthorized()                    # 401: sin sesión
+        if permission not in auth.permissions:
+            raise forbidden()                       # 403: sin permiso de la función
+        return auth
+    ...
 
-// apps/api/src/modules/activities/routes.ts
-app.patch('/api/activities/:id', {
-  config: { permission: 'activity.edit' },
-  schema: { params: IdParams, body: ActivityPatch },
-}, async (req) =>
-  withTenant(req.ctx, async (trx) => {
-    const activity = await activities.findForUpdate(trx, req.params.id); // RLS filtra
-    if (!activity) throw notFound();               // 404 aunque exista en otra organización
-    assertEditable(req.ctx, activity, req.body);   // estado, campos, rangos, versión
-    return activities.update(trx, activity, req.body); // auditoría en la misma transacción
-  }),
-);
+# apps/api/src/sto_api/modules/activities/routes.py
+router = secure_router()
+
+@router.patch("/api/activities/{activity_id}", dependencies=[require(Permission.ACTIVITY_EDIT)])
+async def edit_activity(activity_id: UUID, body: ActivityPatch, auth: AuthDep):
+    async with with_tenant(auth) as session:
+        activity = await activities.find_for_update(session, activity_id)  # RLS filtra
+        if activity is None:
+            raise not_found()                       # 404 aunque exista en otra organización
+        assert_editable(auth, activity, body)       # estado, campos, rangos, versión
+        return await activities.update(session, activity, body)  # auditoría en la misma transacción
 ```
 
 ---
@@ -437,14 +440,14 @@ El modelo completo vive en `docs/seguridad/modelo-amenazas.md` y se actualiza co
 
 ### 7.2 Entradas y salidas
 
-- Toda entrada (cuerpo, parámetros, consulta, cabeceras usadas, archivos) se valida con un esquema Zod que **rechaza** propiedades desconocidas.
-- Consultas a la base de datos siempre parametrizadas mediante Kysely. Concatenar SQL con datos del usuario está prohibido y lo detecta el análisis estático.
+- Toda entrada (cuerpo, parámetros, consulta, cabeceras usadas, archivos) se valida con un modelo Pydantic que **rechaza** propiedades desconocidas.
+- Consultas a la base de datos siempre parametrizadas mediante SQLAlchemy. Concatenar SQL con datos del usuario está prohibido y lo detecta el análisis estático.
 - React codifica la salida por defecto. `dangerouslySetInnerHTML` está prohibido salvo en un componente único de texto enriquecido que pasa por DOMPurify con lista de etiquetas permitidas.
 - Filtros y ordenamientos dinámicos solo aceptan nombres de columna de una lista permitida.
 
 ### 7.3 Protección en el navegador
 
-Cabeceras emitidas por la API (con `@fastify/helmet`) y verificadas en pruebas:
+Cabeceras emitidas por la API (middleware ASGI propio que envuelve toda la aplicación, así que también cubre las respuestas de error 500) y verificadas en pruebas:
 
 ```text
 Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self';
@@ -507,7 +510,7 @@ Cross-Origin-Resource-Policy: same-origin
 
 ### 7.9 Registro, monitoreo y alertas (OWASP A09:2025)
 
-- Registros JSON con pino. Se redactan siempre `password`, `token`, `cookie`, `authorization`, `set-cookie`, `secret` y cualquier campo marcado como sensible.
+- Registros JSON con structlog. Se redactan siempre `password`, `token`, `cookie`, `authorization`, `set-cookie`, `secret` y cualquier campo marcado como sensible.
 - Catálogo de eventos de seguridad: `auth.login.ok`, `auth.login.fail`, `auth.mfa.fail`, `authz.denied`, `session.revoked`, `admin.role.changed`, `admin.policy.changed`, `apikey.created`, `apikey.used_from_new_ip`, `export.generated`, `support_access.granted`.
 - Alertas por correo desde el inicio: ráfagas de fallos de inicio de sesión, picos de `authz.denied`, cualquier cambio de rol de un administrador, uso de una clave de API desde una IP nueva, fallo de respaldo.
 - Retención: registros técnicos 90 días; bitácora de auditoría según la política de la organización (por defecto 5 años, ver §18).
@@ -521,7 +524,7 @@ Cross-Origin-Resource-Policy: same-origin
 | A02 Configuración de seguridad incorrecta | Cabeceras y CSP, configuración validada al arrancar, puertos cerrados, errores sin detalles internos, CIS Benchmarks. |
 | A03 Fallas en la cadena de suministro de software | Lockfile, espera mínima antes de adoptar versiones nuevas, scripts de instalación bloqueados, Dependabot, CodeQL, SBOM, acciones fijadas por SHA (§11). |
 | A04 Fallas criptográficas | TLS 1.3, argon2id, AES-256-GCM con cifrado de sobre, generador criptográfico, secretos fuera del repositorio. |
-| A05 Inyección | Consultas parametrizadas, validación con Zod, codificación de salida, DOMPurify, protección contra inyección de fórmulas. |
+| A05 Inyección | Consultas parametrizadas, validación con Pydantic, codificación de salida, DOMPurify, protección contra inyección de fórmulas. |
 | A06 Diseño inseguro | Modelo de amenazas por funcionalidad, casos de abuso en las historias, reglas de negocio validadas en el servidor. |
 | A07 Fallas de autenticación | NIST SP 800-63B-4, MFA, llaves de acceso, límites de tasa, sin enumeración de cuentas. |
 | A08 Fallas de integridad de software o datos | Bitácora encadenada por hash, commits firmados, artefactos con procedencia, concurrencia optimista. |
@@ -569,21 +572,20 @@ CREATE POLICY scope_access ON activities AS PERMISSIVE
 
 Si la API olvida fijar `app.org_id`, la conversión a `uuid` falla y la consulta no devuelve nada: **falla cerrada**. Toda consulta pasa por un único ayudante que fija el contexto dentro de la transacción:
 
-```ts
-// packages/db/src/with-tenant.ts: única puerta de entrada a la base de datos
-export function withTenant<T>(ctx: RequestContext, fn: (trx: Trx) => Promise<T>) {
-  return db.transaction().execute(async (trx) => {
-    await sql`select set_config('app.org_id', ${ctx.orgId}, true),
-                     set_config('app.user_id', ${ctx.userId}, true),
-                     set_config('app.scope', ${ctx.scope}, true),
-                     set_config('app.contractor_id', ${ctx.contractorId ?? ''}, true)`
-      .execute(trx);
-    return fn(trx);
-  });
-}
+```python
+# apps/api/src/sto_api/db/tenant.py: única puerta de entrada a la base de datos
+@asynccontextmanager
+async def with_tenant(ctx: RequestContext) -> AsyncIterator[AsyncSession]:
+    async with AsyncSession(engine) as session, session.begin():
+        await session.execute(
+            text("select set_config('app.org_id', :org, true), set_config('app.user_id', :user, true),"
+                 " set_config('app.scope', :scope, true), set_config('app.contractor_id', :contractor, true)"),
+            {"org": ctx.org_id, "user": ctx.user_id, "scope": ctx.scope, "contractor": ctx.contractor_id or ""},
+        )
+        yield session
 ```
 
-El tercer argumento `true` limita los valores a la transacción, lo que además lo hace compatible con PgBouncer en modo transacción. Una regla de lint y una prueba prohíben usar la conexión directa fuera de `packages/db`.
+El tercer argumento `true` limita los valores a la transacción, lo que además lo hace compatible con PgBouncer en modo transacción. Una regla de ruff (`TID251`, en `apps/api/pyproject.toml`) y una prueba prohíben importar `sqlalchemy` o `psycopg` fuera de `sto_api.db`.
 
 ### 8.3 Configuración endurecida
 
@@ -705,7 +707,7 @@ El proyecto en trámite busca alinear la ley colombiana con el RGPD europeo. Dis
 
 ### 9.8 Datos de prueba
 
-Solo datos sintéticos generados por `packages/db/seeds` (nombres, TAG y actividades inventadas). **Nunca** se usan datos reales de clientes o del empleador, ni siquiera "anonimizados a mano", en local, en pruebas, en capturas de pantalla ni en el repositorio.
+Solo datos sintéticos generados por `apps/api/seeds` (nombres, TAG y actividades inventadas). **Nunca** se usan datos reales de clientes o del empleador, ni siquiera "anonimizados a mano", en local, en pruebas, en capturas de pantalla ni en el repositorio.
 
 ---
 
@@ -778,7 +780,7 @@ playwright-report/
 ```dotenv
 # .env.example: copie como .env y reemplace cada valor. NUNCA suba .env.
 # Los valores CAMBIAR hacen que la aplicación se niegue a arrancar a propósito.
-NODE_ENV=development
+APP_ENV=development
 APP_ORIGIN=https://sto.localhost:5443
 DATABASE_URL=postgres://sto_app:CAMBIAR@127.0.0.1:5432/sto_manager
 DATABASE_MIGRATOR_URL=postgres://sto_owner:CAMBIAR@127.0.0.1:5432/sto_manager
@@ -787,22 +789,19 @@ FIELD_ENCRYPTION_KEK=CAMBIAR_32_bytes_aleatorios_en_base64
 SMTP_URL=smtp://127.0.0.1:1025
 ```
 
-```ts
-// apps/api/src/config.ts
-const Env = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']),
-  APP_ORIGIN: z.string().url(),
-  DATABASE_URL: z.string().url(),
-  HMAC_KEY: z.string().min(44),              // 32 bytes en base64
-  FIELD_ENCRYPTION_KEK: z.string().min(44),
-}).superRefine((env, ctx) => {
-  for (const [key, value] of Object.entries(env)) {
-    if (typeof value === 'string' && value.includes('CAMBIAR')) {
-      ctx.addIssue({ code: 'custom', path: [key], message: 'Valor de ejemplo sin reemplazar' });
-    }
-  }
-});
-// El mensaje de error nombra la variable, nunca imprime su valor.
+```python
+# apps/api/src/sto_api/config.py
+class Settings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True)
+
+    app_env: AppEnv                      # development | test | production
+    app_origin: str
+    db_app_password: SecretStr = Field(min_length=16)
+    hmac_key: bytes = Field(repr=False)  # base64 de al menos 32 bytes
+    field_encryption_kek: bytes = Field(repr=False)
+    # ...
+# Antes de validar, load_config rechaza cualquier valor que contenga CAMBIAR.
+# El mensaje de error nombra la variable, nunca imprime su valor.
 ```
 
 ### 10.6 Prohibiciones explícitas
@@ -826,7 +825,7 @@ const Env = z.object({
 
 ### 11.1 Visibilidad: decisión urgente
 
-El repositorio `sto-manager` hoy es **público** y está vacío.
+El repositorio `sto-manager` hoy es **público** y ya contiene el plan y la base de F0.
 
 | Opción | A favor | En contra |
 |---|---|---|
@@ -842,7 +841,7 @@ Se activan justo después del primer commit (antes no hay rama que proteger):
 - Cambios solo mediante pull request, con todos los chequeos de la CI en verde.
 - Sin `force push` ni borrado de la rama.
 - Commits firmados (SSH o GPG) e historial lineal.
-- `CODEOWNERS` sobre `packages/db/`, `apps/api/src/plugins/authz.ts`, `.github/` e `infra/`.
+- `CODEOWNERS` sobre `apps/api/src/sto_api/db/`, `apps/api/src/sto_api/http/authorization.py`, `.github/` e `infra/`.
 - Commits con formato Conventional Commits y versiones con SemVer.
 - **Regla para el asistente:** ningún `push` se hace sin la confirmación explícita del propietario, después de mostrarle un resumen de los cambios.
 
@@ -850,8 +849,8 @@ Se activan justo después del primer commit (antes no hay rama que proteger):
 
 | Flujo | Contenido | Cuándo |
 |---|---|---|
-| `ci.yml` | Instalación con lockfile congelado y scripts bloqueados, lint, tipos, pruebas con servicio PostgreSQL, compilación | Cada PR y push |
-| `security.yml` | gitleaks sobre historial (con un canario que comprueba que la configuración detecta), pnpm audit, y revisión de dependencias del PR y CodeQL cuando el repositorio es público (ADR-010) | Cada PR y cada semana |
+| `ci.yml` | Instalación con lockfiles congelados y scripts bloqueados, lint, tipos y pruebas de la web y de la API (ruff, mypy, pytest), pruebas con PostgreSQL 19 real, compilación | Cada PR y push |
+| `security.yml` | gitleaks sobre historial (con un canario que comprueba que la configuración detecta), pnpm audit, pip-audit y bandit sobre la API, y revisión de dependencias del PR y CodeQL cuando el repositorio es público (ADR-010) | Cada PR y cada semana |
 | `zap.yml` | OWASP ZAP en modo línea base contra la aplicación levantada en la CI | Semanal y antes de liberar (desde F6) |
 | `release.yml` | Compilación, SBOM CycloneDX, atestación de procedencia del artefacto | Al etiquetar una versión (desde F7) |
 
@@ -859,10 +858,10 @@ Todas las acciones se fijan por SHA completo, no por etiqueta. Cada flujo declar
 
 ### 11.4 Política de dependencias
 
-- Lockfile versionado; la CI instala con `--frozen-lockfile`.
-- Scripts de instalación bloqueados por defecto; solo se permiten los paquetes aprobados en `allowBuilds` de `pnpm-workspace.yaml` (por ejemplo, el de argon2).
-- Espera mínima de 7 días antes de adoptar una versión recién publicada (`minimumReleaseAge` de pnpm), como defensa contra paquetes comprometidos que se retiran en pocas horas.
-- Dependabot semanal para npm, GitHub Actions y Docker, agrupado por ecosistema.
+- Lockfiles versionados (`pnpm-lock.yaml` y `apps/api/uv.lock`); la CI instala con `--frozen-lockfile` y `uv sync --frozen`.
+- Scripts de instalación bloqueados por defecto en pnpm (`allowBuilds`). En Python se prefieren paquetes con ruedas binarias (`psycopg[binary]`, `argon2-cffi`), que no ejecutan código al instalarse.
+- Espera mínima de 7 días antes de adoptar una versión recién publicada (`minimumReleaseAge` de pnpm y `exclude-newer = "7 days"` de uv), como defensa contra paquetes comprometidos que se retiran en pocas horas.
+- Dependabot semanal para npm, uv, GitHub Actions y Docker, agrupado por ecosistema.
 - Antes de agregar un paquete: ¿se puede hacer en menos de 50 líneas propias? ¿Tiene mantenimiento activo y más de un mantenedor? ¿Qué permisos y dependencias transitivas trae? La respuesta queda en el PR.
 - OpenSSF Scorecard sobre el propio repositorio para medir el avance.
 - `SECURITY.md` explica cómo reportar vulnerabilidades de forma privada.
@@ -873,8 +872,8 @@ Todas las acciones se fijan por SHA completo, no por etiqueta. Cada flujo declar
 
 ### 12.1 Local
 
-- Node.js 26 según `.node-version`, pnpm según su guía oficial de instalación.
-- En Windows, se trabaja dentro de **WSL2 con Ubuntu** para tener paridad con el servidor Linux (rutas, permisos, sockets).
+- Node.js 26 según `.node-version` y pnpm 12 para la web; Python 3.14 y uv para la API (uv instala la versión de Python que pide `.python-version`).
+- En Windows, se trabaja dentro de **WSL2 con Ubuntu** para tener paridad con el servidor Linux (rutas, permisos, sockets). Además, el controlador asíncrono de PostgreSQL no funciona con el ciclo de eventos por defecto de Windows.
 - `infra/local/docker-compose.yml` levanta PostgreSQL 19, Mailpit (correos de prueba) y ClamAV, **publicados solo en 127.0.0.1**, nunca en `0.0.0.0`.
 - HTTPS local con mkcert en `https://sto.localhost:5443`, para que las cookies `__Host-` y las cabeceras se comporten igual que en producción.
 - `pnpm db:reset` recrea la base con roles, RLS y datos sintéticos.
@@ -923,15 +922,15 @@ Todas las acciones se fijan por SHA completo, no por etiqueta. Cada flujo declar
 
 | Tipo | Herramienta | Qué cubre | Cuándo |
 |---|---|---|---|
-| Unitarias | Vitest | Dominio, motor CPM, reglas de edición | Cada commit |
-| Integración con base de datos | Vitest y PostgreSQL real | RLS, migraciones, bitácora | Cada PR |
-| Matriz de autorización | Vitest con `inject` de Fastify | Cada ruta por cada rol devuelve el código esperado | Cada PR |
-| Aislamiento entre organizaciones | Vitest | La organización A nunca lee, cuenta, edita ni exporta datos de B | Cada PR |
+| Unitarias | pytest (API), Vitest (web) | Dominio, motor CPM, reglas de edición | Cada commit |
+| Integración con base de datos | pytest y PostgreSQL real | RLS, migraciones, bitácora | Cada PR |
+| Matriz de autorización | pytest con el cliente ASGI de httpx | Cada ruta por cada rol devuelve el código esperado | Cada PR |
+| Aislamiento entre organizaciones | pytest | La organización A nunca lee, cuenta, edita ni exporta datos de B | Cada PR |
 | De extremo a extremo | Playwright | Flujos críticos en escritorio y móvil | Cada PR (humo) y cada noche (completo) |
 | Accesibilidad | axe-core con Playwright | Criterios automatizables de WCAG 2.2 A y AA | Cada PR |
-| Análisis estático | CodeQL o Semgrep, ESLint con reglas de seguridad | Patrones inseguros | Cada PR |
+| Análisis estático | CodeQL (JavaScript y Python), bandit, ruff con reglas de seguridad, ESLint con reglas de seguridad | Patrones inseguros | Cada PR |
 | Secretos | gitleaks | Cambios e historial | Pre-commit, cada PR y semanal |
-| Dependencias | Dependabot, pnpm audit, revisión de dependencias del PR | Vulnerabilidades y licencias | Cada PR y semanal |
+| Dependencias | Dependabot, pnpm audit, pip-audit, revisión de dependencias del PR | Vulnerabilidades y licencias | Cada PR y semanal |
 | Dinámico | OWASP ZAP | Cabeceras, cookies, errores expuestos | Semanal y antes de liberar |
 | Carga | k6 | p95 y concurrencia | Antes de liberar |
 
@@ -1186,7 +1185,7 @@ Las fases son secuenciales; cada una tiene criterios de salida que se deben cump
 
 | Fase | Contenido | Criterios de salida | Semanas |
 |---|---|---|---|
-| F0 Fundaciones | Monorepo, `.gitignore`, `.env.example`, gitleaks con lefthook, CI básica, Docker Compose local, HTTPS con mkcert, ADR 001 a 008, modelo de amenazas v1, `SECURITY.md`, reglas de `main` | CI en verde. Un secreto falso en una rama local desechable es bloqueado por el gancho y por la CI (sin hacer push). `pnpm dev` levanta todo con HTTPS. | 2 |
+| F0 Fundaciones | Monorepo, `.gitignore`, `.env.example`, gitleaks con lefthook, CI básica, Docker Compose local, HTTPS con mkcert, ADR 001 a 008, modelo de amenazas v1, `SECURITY.md`, reglas de `main`. Backend migrado a Python con la ADR-011 (F0b) | CI en verde. Un secreto falso en una rama local desechable es bloqueado por el gancho y por la CI (sin hacer push). `pnpm dev` levanta todo con HTTPS. | 2 |
 | F1 Identidad y acceso | Inicio de sesión, invitaciones, MFA (TOTP y llaves de acceso), sesiones, recuperación, catálogo de permisos, roles, RLS, bitácora encadenada, límites de tasa | Matriz rol por endpoint en verde. Pruebas de aislamiento entre dos organizaciones en verde. Capítulos V6, V7 y V8 de ASVS revisados. | 4 |
 | F2 Sistema de diseño y estructura | Tokens, dos temas, fuentes alojadas, componentes base (botón, campo, tabla virtualizada, inspector, navegación), Riel H estático, disposición responsive | axe sin errores; revisión en 360, 768 y 1440 px; contraste AA verificado. | 3 |
 | F3 Administración | Todo el §15 | Cada acción administrativa auditada y cubierta por prueba; imposible dejar la organización sin administrador. | 3 |
@@ -1198,10 +1197,10 @@ Las fases son secuenciales; cada una tiene criterios de salida que se deben cump
 
 Total estimado hasta producción: unas 28 semanas (alrededor de 7 meses).
 
-**Primeros pasos de F0, una vez aprobado este documento:**
+**Primeros pasos de F0 (ya ejecutados, salvo los puntos 1 y 3, que dependen de usted en GitHub):**
 
 1. Decidir la visibilidad del repositorio (§11.1).
-2. Primer commit con `README.md`, este documento, `.gitignore`, `.env.example`, `SECURITY.md` y `.node-version`.
+2. Primer commit con `README.md`, este documento, `.gitignore`, `.env.example`, `SECURITY.md`, `.node-version` y `.python-version`.
 3. Activar las reglas de `main`, el escaneo de secretos y Dependabot.
 4. Esqueleto del monorepo con CI en verde.
 
@@ -1213,7 +1212,7 @@ Total estimado hasta producción: unas 28 semanas (alrededor de 7 meses).
 |---|---|---|---|
 | El alcance supera la capacidad de una persona | Alta | Alto | MVP estricto, criterios de salida por fase, recortar antes que alargar. |
 | Fuga de un secreto en un repositorio público | Media | Crítico | Todo el §10; decidir visibilidad en F0. |
-| Paquete npm comprometido | Media | Alto | Política del §11.4. |
+| Paquete npm o PyPI comprometido | Media | Alto | Política del §11.4. |
 | Uso de datos reales de clientes o del empleador en desarrollo | Media | Crítico | Solo datos sintéticos (§9.8); revisión en cada PR. |
 | Falla de aislamiento entre organizaciones | Baja | Crítico | RLS forzado y pruebas cruzadas en cada PR. |
 | Complejidad del motor CPM y calendarios | Media | Medio | Paquete puro con casos de referencia; reutilizar lo aprendido en el Project Planner. |
@@ -1228,7 +1227,7 @@ Total estimado hasta producción: unas 28 semanas (alrededor de 7 meses).
 | # | Decisión | Recomendación | Si se elige otra cosa |
 |---|---|---|---|
 | 1 | Visibilidad del repositorio | Privado si será producto comercial | Si sigue público, todos los controles aplican desde el primer commit |
-| 2 | TypeScript o JavaScript | TypeScript estricto | JavaScript con JSDoc; menos garantías en tipos compartidos |
+| 2 | Lenguaje del backend | Python (FastAPI), decidido el 14 de diciembre de 2026 (ADR-011) | Volver a Node implicaría reescribir la API; la web no cambia |
 | 3 | Biblioteca web | React con Vite | SvelteKit es viable; cambia §4.2 y parte de F2 |
 | 4 | Tratamiento en la interfaz | Usted | Cambiar a tú solo afecta textos |
 | 5 | Idioma del código | Inglés en código y base de datos; español en interfaz y documentos | Todo en español también funciona si se decide antes de F0 |
@@ -1268,7 +1267,8 @@ Total estimado hasta producción: unas 28 semanas (alrededor de 7 meses).
 - OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - NIST SP 800-63B-4: https://csrc.nist.gov/pubs/sp/800/63/b/4/final
 - ISO/IEC 27701:2025, resumen de cambios: https://www.dnv.com/assurance/Management-Systems/new-iso/transition/revision-of-iso-iec-27701/
-- Calendario de soporte de Node.js: https://endoflife.date/nodejs
+- Calendario de soporte de Node.js (web y herramientas): https://endoflife.date/nodejs
+- Calendario de soporte de Python (API): https://devguide.python.org/versions/
 - Política de versiones de PostgreSQL: https://www.postgresql.org/support/versioning/
 - Anuncio de PostgreSQL 19: https://www.postgresql.org/about/news/postgresql-19-released-3449/
 - SIC, foro sobre la reforma de la Ley 1581: https://sedeelectronica.sic.gov.co/noticias/la-sic-lidera-discusion-sobre-la-reforma-la-ley-de-proteccion-de-datos-personales-en-colombia

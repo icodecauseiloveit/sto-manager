@@ -22,7 +22,7 @@ services:
     volumes:
       - sto-pgdata:/var/lib/postgresql
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
-      - ../../packages/db/bootstrap:/sto/bootstrap:ro
+      - ../../infra/db/bootstrap:/sto/bootstrap:ro
     security_opt:
       - no-new-privileges:true
     healthcheck:

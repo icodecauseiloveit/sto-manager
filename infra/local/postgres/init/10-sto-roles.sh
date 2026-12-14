@@ -1,6 +1,6 @@
 #!/bin/sh
 # Lo ejecuta la imagen oficial de PostgreSQL una sola vez, al crear el volumen.
-# Aplica packages/db/bootstrap/roles.sql: el mismo archivo que se usará en producción.
+# Aplica infra/db/bootstrap/roles.sql: el mismo archivo que se usará en producción.
 set -eu
 
 psql --no-psqlrc -v ON_ERROR_STOP=1 \
